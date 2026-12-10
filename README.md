@@ -1,4 +1,6 @@
 # Final Project CS50
+#### Video Demo:  <URL HERE>
+#### Description:
 
 This is my final project of the CS50 harvard course.
 
