@@ -1,13 +1,60 @@
-from flask import Flask, redirect, render_template, request, session, url_for
+from sqlite3 import Error, IntegrityError, OperationalError
 
-from app_core.auth import log_user_in, log_user_out, login_required, role_required
-from app_core.db import init_app
+import click
+from flask import Flask, redirect, render_template, request, session, url_for
+from werkzeug.security import generate_password_hash
+
+from app_core.auth import (
+    log_user_in,
+    log_user_out,
+    login_required,
+    registred_email,
+    role_required,
+)
+from app_core.db import get_db, init_app
 from config import Config
 
 app = Flask(__name__)
 app.config.from_object(Config)
 init_app(app)
 
+
+@app.cli.command("register-master")
+@click.argument("password", required=False, default="1234@Pass")
+def register_master_user(password):
+    name = "master"
+    email = "master@master.com"
+    role = "master"
+
+    if registred_email(email):
+        click.echo(f"Master already exists! email: {email}")
+        return
+
+    db = get_db()
+    try:
+        db.execute("INSERT INTO users (name, email, password_hash, role) VALUES (?, ?, ?, ?)", (name, email, generate_password_hash(password), role))
+    except IntegrityError as e:
+        db.rollback()
+        click.echo(f"Error: {e}")
+        return
+    except OperationalError as e:
+        db.rollback()
+        click.echo(f"Error: {e}")
+        return
+    except Error as e:
+        db.rollback()
+        click.echo(f"Error: {e}")
+        return
+    db.commit()
+    click.echo(f"Master added successfully! email: master@master.com | password: {password}")
+    return
+
+
+@app.route("/")
+@login_required
+def index():
+    return redirect(url_for(session['user_role']))
+    
 
 @app.route("/operator")
 @login_required
@@ -35,7 +82,7 @@ def login():
     if request.method == "POST":
         email = request.form.get("email")
         password = request.form.get("password")
-        log_user_in(email, password)
+        return log_user_in(email, password)
     return render_template("login.html")
 
 
