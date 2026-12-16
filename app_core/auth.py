@@ -12,9 +12,7 @@ from app_core.db import get_db
 def auth_user_id(user_id: int) -> bool:
     db = get_db()
     user = db.execute("SELECT id FROM users WHERE id = ? AND is_active = 1", (user_id,)).fetchone()
-    if not user:  # noqa: SIM103
-        return False
-    return True
+    return bool(user)
 
 
 def login_required(f):
