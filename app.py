@@ -14,11 +14,16 @@ from app_core.auth import (
 from app_core.db import get_db, init_app
 from config import Config
 
+# init application and db and sets all env configs
 app = Flask(__name__)
 app.config.from_object(Config)
 init_app(app)
 
 
+# set a command in the application to insert a first master user if not exists yet
+# you can run "flask register-master" in the terminar to starts this command
+# or you can use "flask register-master <your-passwrod>" to custom the pass
+# default email is "master@master.com" and password is "1234@Pass"
 @app.cli.command("register-master")
 @click.argument("password", required=False, default="1234@Pass")
 def register_master_user(password):
@@ -50,12 +55,14 @@ def register_master_user(password):
     return
 
 
+# ------------------------------------------------------- Index ------------------------------------------------------- #
 @app.route("/")
 @login_required
 def index():
     return redirect(url_for(session['user_role']))
     
 
+# ------------------------------------------------------ Operator ----------------------------------------------------- #
 @app.route("/operator")
 @login_required
 @role_required("operator")
@@ -63,6 +70,7 @@ def operator():
     return render_template("base.html", role=session["user_role"])
 
 
+# ------------------------------------------------------- Admin ------------------------------------------------------- #
 @app.route("/admin")
 @login_required
 @role_required("admin")
@@ -70,6 +78,7 @@ def admin():
     return render_template("base.html", role=session["user_role"])
 
 
+# ------------------------------------------------------- Master ------------------------------------------------------ #
 @app.route("/master")
 @login_required
 @role_required("master")
@@ -77,6 +86,7 @@ def master():
     return render_template("base.html", role=session["user_role"])
 
 
+# ---------------------------------------------------- Login/Logout --------------------------------------------------- #
 @app.route("/login", methods=["GET", "POST"])
 def login():
     if request.method == "POST":
