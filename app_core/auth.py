@@ -14,6 +14,7 @@ from app_core.utils import flash_data_and_error
 
 def auth_user_id(user_id: int) -> bool:
     """Return whether a user ID belongs to an active account."""
+    # FIXME: isinstance verification for session/user ID values
     db = get_db()
     user = db.execute("SELECT id FROM users WHERE id = ? AND is_active = 1", (user_id,)).fetchone()
     return bool(user)
@@ -47,6 +48,7 @@ def role_required(role: str):
 
 def registred_email(email: str) -> bool:
     """Return whether an active account uses the provided email."""
+    # FIXME: isinstance verification for email input
     db = get_db()
     user = db.execute("SELECT email FROM users WHERE email = ? AND is_active = 1", (email,)).fetchone()
     return bool(user)
@@ -54,6 +56,7 @@ def registred_email(email: str) -> bool:
 
 def auth_email(email: str) -> tuple[bool, list[str]]:
     """Validate and normalize an email, then check that it is registered."""
+    # FIXME: isinstance verification for email input before normalization
     errors = []
     try:
         email = validate_email(email, check_deliverability=False).normalized
@@ -69,6 +72,7 @@ def auth_email(email: str) -> tuple[bool, list[str]]:
 
 def get_password_hash(email: str) -> str | None:
     """Retrieve the password hash for an active account."""
+    # FIXME: isinstance verification for email input
     db = get_db()
     pw_hash = db.execute("SELECT password_hash FROM users WHERE email = ? AND is_active = 1", (email,)).fetchone()
 
@@ -79,6 +83,7 @@ def get_password_hash(email: str) -> str | None:
 
 def auth_pass(password: str, email: str) -> tuple[bool, str | None]:    
     """Verify a password against the stored hash."""
+    # FIXME: isinstance verification for password and email inputs
     pw_hash = get_password_hash(email)
     if pw_hash is None:
         return False, "Invalid email: email not registred"
@@ -90,6 +95,7 @@ def auth_pass(password: str, email: str) -> tuple[bool, str | None]:
 
 def validate_password_strenght(password: str) -> tuple[bool, list[str]]:
     """Check the password against the application's strength requirements."""
+    # FIXME: isinstance verification for password input before length and regex checks
     errors = []
 
     if len(password) < 8:
@@ -116,6 +122,7 @@ def validate_password_strenght(password: str) -> tuple[bool, list[str]]:
 
 def log_user_in(email: str, password: str) -> Response:
     """Authenticate a user, update the session, and redirect by role."""
+    # FIXME: isinstance verification for email and password before lower(), lookup, or hashing checks
     email = email.lower()
     if not registred_email(email) or not auth_pass(password, email)[0]:
         flash("invalid email or password", "error")
@@ -142,6 +149,7 @@ def log_user_out():
 
 def resgister_user(name: str, email: str, password: str, role: str):
     """Validate and insert a new user, preserving form values on failure."""
+    # FIXME: isinstance verification for name, email, password, and role form inputs
     form_data = locals().copy()
     try:
         email = validate_email(email, check_deliverability=False).normalized

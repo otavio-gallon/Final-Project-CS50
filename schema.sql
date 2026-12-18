@@ -12,8 +12,8 @@ CREATE TABLE IF NOT EXISTS users (
     name TEXT NOT NULL,
     email TEXT NOT NULL UNIQUE,
     password_hash TEXT NOT NULL,
-    role TEXT NOT NULL CHECK (role IN ('master', 'admin', 'operator')),
-    is_active INTEGER NOT NULL DEFAULT 1 CHECK (is_active IN (0, 1))
+    role TEXT NOT NULL CONSTRAINT chk_role CHECK (role IN ('master', 'admin', 'operator')),
+    is_active INTEGER NOT NULL DEFAULT 1 CONSTRAINT chk_is_active_bool CHECK (is_active IN (0, 1))
 );
 
 -- 2. Brands
@@ -29,9 +29,9 @@ CREATE TABLE IF NOT EXISTS machinery (
     brand_id INTEGER NOT NULL REFERENCES brands(id),
     default_operator_id INTEGER REFERENCES users(id),
     acquisition_date TEXT NOT NULL, -- YYYY-MM-DD (America/Sao_Paulo)
-    interval_days INTEGER NOT NULL DEFAULT 30 CHECK (interval_days > 0),
+    interval_days INTEGER NOT NULL DEFAULT 30 CONSTRAINT chk_interval_positive CHECK (interval_days > 0),
     next_due_date TEXT NOT NULL,    -- YYYY-MM-DD (America/Sao_Paulo)
-    is_active INTEGER NOT NULL DEFAULT 1 CHECK (is_active IN (0, 1))
+    is_active INTEGER NOT NULL DEFAULT 1 CONSTRAINT chk_is_active_bool CHECK (is_active IN (0, 1))
 );
 
 -- 4. Checklist Templates (versioned per machinery)
@@ -40,7 +40,7 @@ CREATE TABLE IF NOT EXISTS checklist_templates (
     machinery_id INTEGER NOT NULL REFERENCES machinery(id),
     version INTEGER NOT NULL DEFAULT 1,
     title TEXT NOT NULL,
-    is_active INTEGER NOT NULL DEFAULT 1 CHECK (is_active IN (0, 1)),
+    is_active INTEGER NOT NULL DEFAULT 1 CONSTRAINT chk_is_active_bool CHECK (is_active IN (0, 1)),
     UNIQUE (machinery_id, version)
 );
 
@@ -50,7 +50,7 @@ CREATE TABLE IF NOT EXISTS checklist_items (
     checklist_id INTEGER NOT NULL REFERENCES checklist_templates(id) ON DELETE CASCADE,
     sort_order INTEGER NOT NULL,
     prompt TEXT NOT NULL,
-    input_type TEXT NOT NULL CHECK (input_type IN ('text', 'number', 'bool')),
+    input_type TEXT NOT NULL CONSTRAINT chk_input_type CHECK (input_type IN ('text', 'number', 'bool')),
     is_active INTEGER NOT NULL DEFAULT 1 CHECK (is_active IN (0, 1))
 );
 
@@ -63,7 +63,7 @@ CREATE TABLE IF NOT EXISTS work_orders (
     opened_at TEXT NOT NULL,                    -- ISO-8601 timestamp (America/Sao_Paulo)
     due_date TEXT NOT NULL,                     -- YYYY-MM-DD (America/Sao_Paulo)
     completed_at TEXT,                          -- ISO-8601 timestamp (America/Sao_Paulo)
-    status TEXT NOT NULL DEFAULT 'open' CHECK (status IN ('open', 'completed', 'overdue', 'archived'))
+    status TEXT NOT NULL DEFAULT 'open' CONSTRAINT chk_status CHECK (status IN ('open', 'completed', 'overdue', 'archived'))
 );
 
 -- 7. Work Order Items (frozen snapshot + typed answers)
@@ -73,10 +73,10 @@ CREATE TABLE IF NOT EXISTS work_order_items (
     checklist_item_id INTEGER REFERENCES checklist_items(id),
     sort_order INTEGER NOT NULL,
     prompt_snapshot TEXT NOT NULL,
-    input_type TEXT NOT NULL CHECK (input_type IN ('text', 'number', 'bool')),
+    input_type TEXT NOT NULL CONSTRAINT chk_input_type CHECK (input_type IN ('text', 'number', 'bool')),
     answer_text TEXT,
     answer_number REAL,
-    answer_bool INTEGER CHECK (answer_bool IN (0, 1))
+    answer_bool INTEGER CONSTRAINT chk_answer_bool CHECK (answer_bool IN (0, 1))
 );
 
 -- Indexes

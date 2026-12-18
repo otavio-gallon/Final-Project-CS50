@@ -23,12 +23,12 @@ init_app(app)
 
 
 # Register the first master account if it does not already exist.
-# Run "flask register-master" or "flask register-master <password>".
+# Run "flask register-master" or "flask register-master <email> <password>".
 @app.cli.command("register-master")
 @click.argument("password", required=False, default="1234@Pass")
-def register_master_user(password):
+@click.argument("email", required=False, default="master@master.com")
+def register_master_user(email, password):
     name = "master"
-    email = "master@master.com"
     role = "master"
 
     if registred_email(email):

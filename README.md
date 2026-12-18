@@ -63,13 +63,17 @@ The default master credentials are:
 - Email: `master@master.com`
 - Password: `1234@Pass`
 
+>[!IMPORTANT]
+>This command does not validate whether the email address is active or capable of receiving messages.
+
 To choose a different password, pass it as an argument:
 
 ```powershell
-flask register-master "your-password"
+flask register-master "your-email" "your-password"
 ```
 
-Change the default password before deploying the application.
+>[!CAUTION]
+Change the default email/password before deploying the application.
 
 Start the Flask server:
 
