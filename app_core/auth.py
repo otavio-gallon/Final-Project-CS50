@@ -14,7 +14,8 @@ from app_core.utils import flash_data_and_error
 
 def auth_user_id(user_id: int) -> bool:
     """Return whether a user ID belongs to an active account."""
-    # FIXME: isinstance verification for session/user ID values
+    if not isinstance(user_id, int):
+        return False
     db = get_db()
     user = db.execute("SELECT id FROM users WHERE id = ? AND is_active = 1", (user_id,)).fetchone()
     return bool(user)
@@ -48,7 +49,8 @@ def role_required(role: str):
 
 def registred_email(email: str) -> bool:
     """Return whether an active account uses the provided email."""
-    # FIXME: isinstance verification for email input
+    if not isinstance(email, str):
+        return False
     db = get_db()
     user = db.execute("SELECT email FROM users WHERE email = ? AND is_active = 1", (email,)).fetchone()
     return bool(user)
@@ -56,8 +58,12 @@ def registred_email(email: str) -> bool:
 
 def auth_email(email: str) -> tuple[bool, list[str]]:
     """Validate and normalize an email, then check that it is registered."""
-    # FIXME: isinstance verification for email input before normalization
     errors = []
+ 
+    if not isinstance(email, str):
+        errors.append("invalid email: type error")
+        return False, errors
+ 
     try:
         email = validate_email(email, check_deliverability=False).normalized
     except EmailNotValidError:
@@ -72,9 +78,10 @@ def auth_email(email: str) -> tuple[bool, list[str]]:
 
 def get_password_hash(email: str) -> str | None:
     """Retrieve the password hash for an active account."""
-    # FIXME: isinstance verification for email input
+    if not isinstance(email, str):
+        return None
     db = get_db()
-    pw_hash = db.execute("SELECT password_hash FROM users WHERE email = ? AND is_active = 1", (email,)).fetchone()
+    pw_hash = db.execute("SELECT password_hash FROM users WHERE email = ? AND is_active = 1", (email.lower(),)).fetchone()
 
     if pw_hash is None:
         return None
@@ -83,50 +90,56 @@ def get_password_hash(email: str) -> str | None:
 
 def auth_pass(password: str, email: str) -> tuple[bool, str | None]:    
     """Verify a password against the stored hash."""
-    # FIXME: isinstance verification for password and email inputs
+    if not isinstance(password, str) or not isinstance(email, str):
+        return False, "Invalid email/Password: type error"
     pw_hash = get_password_hash(email)
     if pw_hash is None:
         return False, "Invalid email: email not registred"
     
     if check_password_hash(pwhash=pw_hash, password=password) is True:
         return True, None
-    return False, "Invalid password: password not match"
+    return False, "Invalid password: wrong password"
 
 
 def validate_password_strenght(password: str) -> tuple[bool, list[str]]:
     """Check the password against the application's strength requirements."""
-    # FIXME: isinstance verification for password input before length and regex checks
-    errors = []
+    error = []
 
-    if len(password) < 8:
-        errors.append("Password must be at least 8 characters long")
-        return False, errors
+    if not isinstance(password, str):
+        error.append("Invalid Password: Type Error")
+        return False, error
+    elif len(password) < 8:
+        error.append("Password must be at least 8 characters long")
+        return False, error
     elif not re.search(r"[A-Z]", password):
-        errors.append("Password must include at least one uppercase letter.")
-        return False, errors
+        error.append("Password must include at least one uppercase letter.")
+        return False, error
     elif not re.search(r"[a-z]", password):
-        errors.append("Password must include at least one lowercase letter.")
-        return False, errors
+        error.append("Password must include at least one lowercase letter.")
+        return False, error
     elif not re.search(r"\d", password):
-        errors.append("Password must include at least one number.")
-        return False, errors
+        error.append("Password must include at least one number.")
+        return False, error
     elif not re.search(r"[!@#$%^&*(),.?\":{}|<>]", password):
-        errors.append("Password must include at least one special character.")
-        return False, errors
+        error.append("Password must include at least one special character.")
+        return False, error
     elif re.search(r"\s", password):
-        errors.append("Password cannot contain spaces.")
-        return False, errors
+        error.append("Password cannot contain spaces.")
+        return False, error
 
     return True, []
 
 
 def log_user_in(email: str, password: str) -> Response:
     """Authenticate a user, update the session, and redirect by role."""
-    # FIXME: isinstance verification for email and password before lower(), lookup, or hashing checks
+    if not isinstance(email, str) or not isinstance(password, str):
+        return redirect(url_for("login"))
+    
     email = email.lower()
     if not registred_email(email) or not auth_pass(password, email)[0]:
         flash("invalid email or password", "error")
         return redirect(url_for("login"))
+    
     db = get_db()
     user = db.execute("SELECT id, role FROM users WHERE email = ? AND is_active = 1", (email,)).fetchone()
     
@@ -149,8 +162,13 @@ def log_user_out():
 
 def resgister_user(name: str, email: str, password: str, role: str):
     """Validate and insert a new user, preserving form values on failure."""
-    # FIXME: isinstance verification for name, email, password, and role form inputs
     form_data = locals().copy()
+
+    for key, value in form_data:
+        if not isinstance(value, str):
+            flash_data_and_error(f"Invalid {key}: type error")
+            return redirect(url_for("register_user"))
+
     try:
         email = validate_email(email, check_deliverability=False).normalized
     except EmailNotValidError:
