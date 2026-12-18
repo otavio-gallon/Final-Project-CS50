@@ -1,3 +1,5 @@
+"""Flask application entry point and role-based routes."""
+
 from sqlite3 import Error, IntegrityError, OperationalError
 
 import click
@@ -14,16 +16,14 @@ from app_core.auth import (
 from app_core.db import get_db, init_app
 from config import Config
 
-# init application and db and sets all env configs
+# Initialize Flask and load database and environment configuration.
 app = Flask(__name__)
 app.config.from_object(Config)
 init_app(app)
 
 
-# set a command in the application to insert a first master user if not exists yet
-# you can run "flask register-master" in the terminar to starts this command
-# or you can use "flask register-master <your-passwrod>" to custom the pass
-# default email is "master@master.com" and password is "1234@Pass"
+# Register the first master account if it does not already exist.
+# Run "flask register-master" or "flask register-master <password>".
 @app.cli.command("register-master")
 @click.argument("password", required=False, default="1234@Pass")
 def register_master_user(password):

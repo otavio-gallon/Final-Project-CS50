@@ -1,3 +1,5 @@
+"""Authentication, authorization, and user registration helpers."""
+
 import re
 from functools import wraps
 from sqlite3 import Error, IntegrityError, OperationalError
@@ -7,15 +9,18 @@ from flask import Response, abort, flash, redirect, session, url_for
 from werkzeug.security import check_password_hash, generate_password_hash
 
 from app_core.db import get_db
+from app_core.utils import flash_data_and_error
 
 
 def auth_user_id(user_id: int) -> bool:
+    """Return whether a user ID belongs to an active account."""
     db = get_db()
     user = db.execute("SELECT id FROM users WHERE id = ? AND is_active = 1", (user_id,)).fetchone()
     return bool(user)
 
 
 def login_required(f):
+    """Redirect unauthenticated or inactive users to the login page."""
     @wraps(f)
     def decorated_function(*args, **kwargs):
         user_id = session.get("user_id")
@@ -28,6 +33,7 @@ def login_required(f):
 
 
 def role_required(role: str):
+    """Restrict a route to users with the required session role."""
     def role_decorator(f):
         @wraps(f)
         def decorated_function(*args, **kwargs):
@@ -40,12 +46,14 @@ def role_required(role: str):
 
 
 def registred_email(email: str) -> bool:
+    """Return whether an active account uses the provided email."""
     db = get_db()
     user = db.execute("SELECT email FROM users WHERE email = ? AND is_active = 1", (email,)).fetchone()
     return bool(user)
 
 
 def auth_email(email: str) -> tuple[bool, list[str]]:
+    """Validate and normalize an email, then check that it is registered."""
     errors = []
     try:
         email = validate_email(email, check_deliverability=False).normalized
@@ -60,6 +68,7 @@ def auth_email(email: str) -> tuple[bool, list[str]]:
 
 
 def get_password_hash(email: str) -> str | None:
+    """Retrieve the password hash for an active account."""
     db = get_db()
     pw_hash = db.execute("SELECT password_hash FROM users WHERE email = ? AND is_active = 1", (email,)).fetchone()
 
@@ -69,6 +78,7 @@ def get_password_hash(email: str) -> str | None:
 
 
 def auth_pass(password: str, email: str) -> tuple[bool, str | None]:    
+    """Verify a password against the stored hash."""
     pw_hash = get_password_hash(email)
     if pw_hash is None:
         return False, "Invalid email: email not registred"
@@ -79,6 +89,7 @@ def auth_pass(password: str, email: str) -> tuple[bool, str | None]:
 
 
 def validate_password_strenght(password: str) -> tuple[bool, list[str]]:
+    """Check the password against the application's strength requirements."""
     errors = []
 
     if len(password) < 8:
@@ -104,6 +115,7 @@ def validate_password_strenght(password: str) -> tuple[bool, list[str]]:
 
 
 def log_user_in(email: str, password: str) -> Response:
+    """Authenticate a user, update the session, and redirect by role."""
     email = email.lower()
     if not registred_email(email) or not auth_pass(password, email)[0]:
         flash("invalid email or password", "error")
@@ -124,17 +136,12 @@ def log_user_in(email: str, password: str) -> Response:
 
 
 def log_user_out():
+    """Clear all session data for the current user."""
     session.clear()
 
 
-def flash_data_and_error(message: str, form_data: dict, ignore: tuple = ("password",)):
-    flash(message, "error")
-    for field, value in form_data.items():
-        if field not in ignore and value:
-            flash(value, f"{field}_cached")
-
-
 def resgister_user(name: str, email: str, password: str, role: str):
+    """Validate and insert a new user, preserving form values on failure."""
     form_data = locals().copy()
     try:
         email = validate_email(email, check_deliverability=False).normalized
