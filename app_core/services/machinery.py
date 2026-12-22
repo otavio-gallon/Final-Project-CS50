@@ -39,7 +39,7 @@ def new_brand(brand_name: str):
         return redirect(url_for("brands"))
 
     db.commit()
-    flash("brand added successfully", "success_popup")
+    flash("Brand added successfully", "success_popup")
     return redirect(url_for("insert_brand"))
 
 
@@ -58,7 +58,7 @@ def new_machinery(
             "brand_id": int(),
             "acquisition_date": str(),
             "interval_days": int(),
-            "default_operator_id": (int() | None) as values,
+            "default_operator_id": (int() | None) as values
         } if not isinstance(values, bool):
             pass
         case _:
@@ -71,7 +71,7 @@ def new_machinery(
         return redirect(url_for("insert_machinery"))
 
     if not verify_date_str(acquisition_date):
-        flash_data_and_error("Invalid date: invalid aquisition date")
+        flash_data_and_error("Invalid date: invalid aquisition date", form_data)
         return redirect(url_for("insert_machinery"))
 
     # TODO: calc next_due_date
@@ -81,8 +81,26 @@ def new_machinery(
             "INSERT INTO machinery (name, brand_id, default_operator_id, aquisition_date, interval_days, next_due_date)"
         )
         # TODO: finish insertion
-    except:
-        # TODO: Add exception for IntegrityError, Error and OperationalError
-        # TODO: catch IntegrityError strings and send flask message to te user with the especified error
-        # use CONSTRAINTs
-        return
+    except IntegrityError as e:
+        error = str(e)
+
+        match error:
+            case msg if "NOT NULL constraint failed: machinery.name" in msg:
+                flash_data_and_error("Invalid name: insert a name for the machinery", form_data)
+                return redirect(url_for("insert_machinery"))
+            case msg if "FOREIGN KEY constraint failed" in msg:
+                flash_data_and_error("Invalid id: insert a valid operator id", form_data)
+                return redirect(url_for("insert_machinery"))
+            case msg if "NOT NULL constraint failed: machinery.interval_days" in msg or "CHECK constraint failed: chk_interval_positive" in msg:
+                flash_data_and_error("Invalid Interval: insert a interval days between 1 and 30", form_data)
+                return redirect(url_for("insert_machinery"))
+    except Error:
+        flash_data_and_error("Unexpected database error while inserting machinery", form_data)
+        return redirect(url_for("insert_machinery"))
+    except OperationalError:
+        flash_data_and_error("Temporary database error while saving machinery. Please try again", form_data)
+        return redirect(url_for("insert_machinery"))
+
+    db.commit()
+    flash("Machinery added successfully", "success_popup")
+    return redirect(url_for("insert_machinery"))
