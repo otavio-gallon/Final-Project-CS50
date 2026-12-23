@@ -42,7 +42,7 @@ def parse_date_str(date_str: str) -> date:
 
 
 def verify_date_str(date_str: str) -> bool:
-    """Verify if the date are in the right format and if exist"""
+    """Verify that a date string has YYYY-MM-DD format and represents a real date."""
     if not isinstance(date_str, str) or not re.fullmatch(r"\d{4}-\d{2}-\d{2}", date_str):
         return False
     try:

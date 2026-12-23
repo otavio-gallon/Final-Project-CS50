@@ -1,24 +1,31 @@
+"""Database operations for brands and machinery records."""
+
 from sqlite3 import Error, IntegrityError, OperationalError
 
-from flask import abort, flash, redirect, session, url_for
+from flask import abort, current_app, flash, redirect, session, url_for
 
 from app_core.db import get_db
-from app_core.timezone import verify_date_str
+from app_core.timezone import today_str_br, verify_date_str
 from app_core.utils import flash_data_and_error
 
 
 def new_brand(brand_name: str):
+    """Insert a new machinery brand after validating the request."""
+    # Reject values that do not match the expected string type.
     if not isinstance(brand_name, str):
         flash_data_and_error("Invalid brand name: type error")
 
+    # Only administrators may register machinery brands.
     user_role = session.get("user_role")
     if user_role != "admin":
         return abort(401)
 
     form_data = locals().copy()
 
+    # Open the database before validating and inserting the brand.
     db = get_db()
     try:
+        # Insert the brand name; its uniqueness is enforced by the database.
         db.execute("INSERT INTO brands (name) VALUES (?)", (brand_name,))
     except IntegrityError:
         flash_data_and_error(
@@ -50,8 +57,16 @@ def new_machinery(
     interval_days: int = 30,
     default_operator_id: int | None = None,
 ):
+    """Validate and insert a machinery record into the database."""
+    # Only administrators may register machinery.
+    user_role = session.get("user_role")
+    if user_role != "admin":
+        return abort(401)
+
+    # Preserve the submitted values for cached form fields after an error.
     form_data = locals().copy()
 
+    # Validate all submitted types before querying or writing to the database.
     match form_data:
         case {
             "name": str(),
@@ -66,6 +81,7 @@ def new_machinery(
             return redirect(url_for("insert_machinery"))
 
     db = get_db()
+    # Check whether the selected brand is already registered.
     if not db.execute("SELECT id FROM brands WHERE brand_id = ?", (brand_id,)):
         flash_data_and_error("Invalid brand: brand not registred", form_data)
         return redirect(url_for("insert_machinery"))
@@ -74,13 +90,12 @@ def new_machinery(
         flash_data_and_error("Invalid date: invalid aquisition date", form_data)
         return redirect(url_for("insert_machinery"))
 
-    # TODO: calc next_due_date
-
     try:
+        # Insert the machinery and calculate its initial due date.
         db.execute(
-            "INSERT INTO machinery (name, brand_id, default_operator_id, aquisition_date, interval_days, next_due_date)"
+            "INSERT INTO machinery (name, brand_id, default_operator_id, aquisition_date, interval_days, next_due_date) VALUES (?, ?, ?, ?, ?, ?)",
+        (name, brand_id, default_operator_id, acquisition_date, interval_days, today_str_br(current_app.config.get("TIMEZONE_NAME")))
         )
-        # TODO: finish insertion
     except IntegrityError as e:
         error = str(e)
 

@@ -24,6 +24,7 @@ The following files and directories must remain in the project root:
 - `requirements.txt`: lists the project dependencies.
 - `schema.sql`: contains the initial SQLite database schema.
 - `app_core/`: Python package containing the application's helpers.
+- `app_core/services/`: package containing the database operations for users, machinery, checklists, and work orders.
 - `templates/`: directory used by Flask for HTML templates.
 - `static/`: directory used by Flask for static files.
 - `instance/`: directory used for the SQLite database.
@@ -134,7 +135,6 @@ Passwords are hashed with Werkzeug. Login sessions store the active user's ID an
 - `validate_password_strenght(password)` - verifies the password length and character requirements.
 - `log_user_in(email, password)` - authenticates a user, creates the session, and redirects by role.
 - `log_user_out()` - clears the current user session.
-- `resgister_user(name, email, password, role)` - validates and inserts a new user.
 
 ### Example
 
@@ -147,29 +147,85 @@ def admin_dashboard():
     return "Admin dashboard"
 ```
 
-## Database Insert Helpers
+## User Service
 
-The `app_core/insert_db.py` module contains data-insertion helpers currently focused on brands.
+The `app_core/services/users.py` module contains database operations for creating users.
 
 ### Available functions
 
-- `new_brand(brand_name)` - verifies that the current session belongs to an admin, inserts a brand, commits the transaction, and handles duplicate, operational, and unexpected database errors.
+- `new_user(name, email, password, role)` - validates the submitted values, validates and normalizes the email, checks password strength, hashes the password, and inserts the user.
 
-The function flashes success or error feedback and redirects to the `brands` route. That route must be registered if this helper is called from a Flask application.
+The function flashes success or error feedback and redirects to the `register_user` route.
 
 ### Example
 
 ```python
-from app_core.insert_db import new_brand
+from app_core.services.users import new_user
 
-response = new_brand("Example Brand")
+response = new_user(
+    "Operator",
+    "operator@example.com",
+    "Operator@123",
+    "operator",
+)
+```
+
+## Machinery Service
+
+The `app_core/services/machinery.py` module contains database operations for brands and machinery records.
+
+### Available functions
+
+- `new_brand(brand_name)` - validates the brand name and inserts it if the current session belongs to an admin.
+- `new_machinery(name, brand_id, acquisition_date, interval_days=30, default_operator_id=None)` - validates and inserts a machinery record.
+
+The functions flash success or error feedback and redirect to the corresponding Flask routes.
+
+### Example
+
+```python
+from app_core.services.machinery import new_brand, new_machinery
+
+brand_response = new_brand("Example Brand")
+machinery_response = new_machinery(
+    "Example Machine",
+    1,
+    "2026-12-23",
+    30,
+    None,
+)
+```
+
+## Checklist Service
+
+The `app_core/services/checklists.py` module contains database operations for checklist templates and checklist items.
+
+### Available functions
+
+- `new_checklist(machinery_id, version, title)` - validates the submitted values and inserts a checklist template for a machinery record.
+- `new_checklist_item(checklist_id, sort_order, prompt, input_type)` - validates the submitted values and inserts an item in a checklist template.
+
+Checklist items support `text`, `number`, and `bool` input types. Database constraints prevent duplicate machinery/version combinations and invalid input types.
+
+### Example
+
+```python
+from app_core.services.checklists import new_checklist, new_checklist_item
+
+checklist_response = new_checklist(1, 1, "Daily Inspection")
+item_response = new_checklist_item(
+    1,
+    1,
+    "Check the oil level",
+    "bool",
+)
 ```
 
 ## Work-Order Module
 
-The `app_core/work_orders.py` module is reserved for work-order database operations. It currently imports the database module and SQLite exception types as a starting structure, but does not yet provide implemented work-order functions.
+The `app_core/services/work_orders.py` module is reserved for work-order database operations. It currently imports the database module and SQLite exception types as a starting structure, but does not yet provide implemented work-order functions.
 
-Implementations should use `app_core.db.get_db()` and follow the existing database transaction and error-handling patterns.
+Implementations should use `app_core.db.get_db()` and follow the existing database transaction and error-handling patterns. The work-order tables and fields are already defined in `schema.sql`.
 
 ### Available functions
 
@@ -198,6 +254,7 @@ The default timezone is `America/Sao_Paulo`. If no timezone is provided or the t
 - `today_str_br(tz_name=None)` - returns today's date in `YYYY-MM-DD` format.
 - `now_iso_br(tz_name=None)` - returns the current datetime in ISO format.
 - `parse_date_str(date_str)` - parses a `YYYY-MM-DD` string into a `date`.
+- `verify_date_str(date_str)` - verifies that a string uses the `YYYY-MM-DD` format and represents a valid date.
 - `add_days_str(date_str, days)` - adds a positive number of days to a date and returns `YYYY-MM-DD`.
 
 ### Example
@@ -218,6 +275,8 @@ It reads the database and schema paths from the Flask configuration:
 
 - `DATABASE_PATH` - location of the SQLite database file.
 - `SCHEMA_PATH` - location of the SQL schema file.
+
+The database schema includes system state, users, brands, machinery, checklist templates, checklist items, work orders, work-order items, and related indexes.
 
 ### Available functions
 

@@ -9,7 +9,9 @@ from flask import Flask, current_app, g
 
 def get_db() -> sqlite3.Connection:
     """Return the SQLite connection for the current application context."""
+    # Reuse the database connection for the lifetime of the Flask context.
     if "db" not in g:
+        # Resolve the configured path and create its parent directory if needed.
         db_path = Path(current_app.config["DATABASE_PATH"])
         db_path.parent.mkdir(parents=True, exist_ok=True)
 
@@ -30,6 +32,7 @@ def close_db(e=None) -> None:
 
 def init_db() -> None:
     """Initialize the database using the configured SQL schema."""
+    # Read the schema file and execute all SQL statements.
     db = get_db()
     schema_path = Path(current_app.config["SCHEMA_PATH"])
     with open(schema_path, "r", encoding="utf-8") as f:
